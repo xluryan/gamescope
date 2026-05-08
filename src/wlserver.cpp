@@ -495,8 +495,14 @@ static void wlserver_new_input(struct wl_listener *listener, void *data)
 				mods.latched != keyboard->modifiers.latched ||
 				mods.locked != keyboard->modifiers.locked ||
 				mods.group != keyboard->modifiers.group) {
-				wlr_keyboard_notify_modifiers(keyboard,
-					mods.depressed, mods.latched, mods.locked, mods.group);
+
+				if (mods.depressed == 0 && mods.latched == 0 && mods.locked == 0 && mods.group == 0) {
+					wlr_keyboard_notify_modifiers(&wlserver.keyboard_group->keyboard,
+						keyboard->modifiers.depressed, keyboard->modifiers.latched, keyboard->modifiers.locked, keyboard->modifiers.group);
+				} else {
+					wlr_keyboard_notify_modifiers(keyboard,
+						mods.depressed, mods.latched, mods.locked, mods.group);
+				}
 			}
 		}
 		break;
@@ -2273,8 +2279,10 @@ void wlserver_keyboardfocus( struct wlr_surface *surface, bool bConstrain )
 			wlr_xdg_toplevel_set_activated(new_wl_surf->xdg_surface->xdg_surface->toplevel, true);
 	}
 
-	assert( wlserver.wlr.virtual_keyboard_device != nullptr );
-	wlr_seat_set_keyboard( wlserver.wlr.seat, wlserver.wlr.virtual_keyboard_device );
+	if ( !wlserver.keyboard_group )
+		return;
+
+	wlr_seat_set_keyboard( wlserver.wlr.seat, &wlserver.keyboard_group->keyboard );
 
 	struct wlr_keyboard *keyboard = wlr_seat_get_keyboard( wlserver.wlr.seat );
 	if ( keyboard == nullptr )
@@ -2346,7 +2354,10 @@ void wlserver_key( uint32_t key, bool press, uint32_t time )
 {
 	assert( wlserver_is_lock_held() );
 
-	wlr_keyboard *keyboard = wlserver.wlr.virtual_keyboard_device;
+	if ( !wlserver.keyboard_group )
+		return;
+
+	wlr_keyboard *keyboard = &wlserver.keyboard_group->keyboard;
 
 	if ( !wlserver_process_hotkeys( keyboard, key, press ) )
 	{
@@ -2356,6 +2367,17 @@ void wlserver_key( uint32_t key, bool press, uint32_t time )
 	}
 
 	bump_input_counter();
+}
+
+void wlserver_modifiers( uint32_t depressed, uint32_t latched, uint32_t locked, uint32_t group )
+{
+	assert( wlserver_is_lock_held() );
+
+	if ( !wlserver.keyboard_group )
+		return;
+
+	wlr_keyboard *keyboard = &wlserver.keyboard_group->keyboard;
+	wlr_keyboard_notify_modifiers( keyboard, depressed, latched, locked, group );
 }
 
 struct wlr_surface *wlserver_surface_to_main_surface( struct wlr_surface *pSurface )

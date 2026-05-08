@@ -15,6 +15,7 @@
 #include "wlr_begin.hpp"
 #include <wlr/interfaces/wlr_keyboard.h>
 #include <wlr/types/wlr_keyboard.h>
+#include <wlr/types/wlr_keyboard_group.h>
 #include <wlr/types/wlr_seat.h>
 #include "wlr_end.hpp"
 
@@ -313,7 +314,9 @@ static void press_key(struct wlserver_input_method *ime, uint32_t keycode, struc
 static bool try_type_keysym(struct wlserver_input_method *ime, xkb_keysym_t keysym)
 {
 	struct wlr_seat *seat = ime->manager->server->wlr.seat;
-	struct wlr_keyboard *keyboard = ime->manager->server->wlr.virtual_keyboard_device;
+	if ( !ime->manager->server->keyboard_group )
+		return false;
+	struct wlr_keyboard *keyboard = &ime->manager->server->keyboard_group->keyboard;
 
 	struct xkb_keymap *keymap = keyboard->keymap;
 	xkb_keycode_t min_keycode = xkb_keymap_min_keycode(keymap);
@@ -628,8 +631,8 @@ static int reset_keyboard(void *data)
 
 	// Reset the keyboard if it's not set or set to an IME's
 	struct wlr_seat *seat = wlserver->wlr.seat;
-	if (seat->keyboard_state.keyboard == nullptr || seat->keyboard_state.keyboard->data == nullptr) {
-		wlr_seat_set_keyboard(seat, wlserver->wlr.virtual_keyboard_device);
+	if ( ( seat->keyboard_state.keyboard == nullptr || seat->keyboard_state.keyboard->data == nullptr ) && wlserver->keyboard_group ) {
+		wlr_seat_set_keyboard(seat, &wlserver->keyboard_group->keyboard);
 	}
 
 	return 0;
